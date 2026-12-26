@@ -49,6 +49,8 @@ public partial class XmlFunctionCaller(
     public XmlFunctionCallerConfig Configuration { get; set; } = null!;
     public bool IsIdle => executor.IsFeeding;
 
+    public void Feed(string text) => executor.Feed(text);
+
     /// <summary>
     /// 当前系统中的函数调用注册信息。
     /// XmlHandlerTable支持你禁用其中的部分函数，从而实现拦截或手动调用的需求

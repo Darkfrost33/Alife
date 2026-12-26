@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Net;
+using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Text;
 using Alife.Foundation;
@@ -170,9 +172,47 @@ partial class WindowsAlifeApplication(AlifeClientConfig config) : IAlifeApplicat
 
         WebApplication webApp = builder.Build();
         webApp.MapMcp(config.McpServerPath);
-        webApp.Urls.Add(config.McpServerAddress);
+        int port = SelectMcpPort(config.McpServerPort);
+        string address = $"http://127.0.0.1:{port}";
+        webApp.Urls.Add(address);
         await webApp.StartAsync();
 
-        AlifeMcpServer = new Uri(config.McpServerAddress + config.McpServerPath);
+        AlifeMcpServer = new Uri(address + config.McpServerPath);
+        if (port != config.McpServerPort)
+            AlifeLog.LogWarning($"MCP 端口 {config.McpServerPort} 已被占用，已改用 {AlifeMcpServer}。");
+    }
+
+    /// <summary>
+    /// 优先使用配置端口。该端口已被其他实例占用时，向后寻找下一个可绑定的本地端口。
+    /// </summary>
+    static int SelectMcpPort(int preferredPort)
+    {
+        if (preferredPort is < 1 or > 65535)
+            preferredPort = 18765;
+
+        HashSet<int> occupied = [];
+        foreach (IPEndPoint endpoint in IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners())
+        {
+            if (endpoint.Address.Equals(IPAddress.Any)
+                || endpoint.Address.Equals(IPAddress.IPv6Any)
+                || IPAddress.IsLoopback(endpoint.Address))
+                occupied.Add(endpoint.Port);
+        }
+
+        if (occupied.Contains(preferredPort) == false)
+            return preferredPort;
+
+        for (int port = preferredPort + 1; port <= 65535; port++)
+        {
+            if (occupied.Contains(port) == false)
+                return port;
+        }
+        for (int port = 1024; port < preferredPort; port++)
+        {
+            if (occupied.Contains(port) == false)
+                return port;
+        }
+
+        throw new IOException($"MCP 端口 {preferredPort} 已被占用，且没有其他可用端口。");
     }
 }

@@ -59,6 +59,8 @@
   </Folder>
   <Folder Name="/Sources/Alife.Function/Interaction/">
     <Project Path="Sources/Alife.Function/Alife.Function.Auditory/Alife.Function.Auditory.csproj" />
+    <Project Path="Sources/Alife.Function/Alife.Function.AutoSpeak/Alife.Function.AutoSpeak.csproj" />
+    <Project Path="Sources/Alife.Function/Alife.Function.ChatRoom/Alife.Function.ChatRoom.csproj" />
     <Project Path="Sources/Alife.Function/Alife.Function.DeskPet/Alife.Function.DeskPet.csproj" />
     <Project Path="Sources/Alife.Function/Alife.Function.QChat/Alife.Function.QChat.csproj" />
     <Project Path="Sources/Alife.Function/Alife.Function.Speech/Alife.Function.Speech.csproj" />
@@ -69,6 +71,7 @@
     <Project Path="Sources/Alife.Function/Alife.Function.Language.OpenAI/Alife.Function.Language.OpenAI.csproj" />
     <Project Path="Sources/Alife.Function/Alife.Function.Auditory.SenseVoice/Alife.Function.Auditory.SenseVoice.csproj" />
     <Project Path="Sources/Alife.Function/Alife.Function.Speech.EdgeTTS/Alife.Function.Speech.EdgeTTS.csproj" />
+    <Project Path="Sources/Alife.Function/Alife.Function.Speech.FishAudio/Alife.Function.Speech.FishAudio.csproj" />
     <Project Path="Sources/Alife.Function/Alife.Function.Speech.Genie/Alife.Function.Speech.Genie.csproj" />
     <Project Path="Sources/Alife.Function/Alife.Function.Speech.VITS/Alife.Function.Speech.VITS.csproj" />
     <Project Path="Sources/Alife.Function/Alife.Function.Vision.MiniCPM/Alife.Function.Vision.MiniCPM.csproj" />

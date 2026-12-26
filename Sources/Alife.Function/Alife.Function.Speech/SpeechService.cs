@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Alife.Framework;
@@ -24,6 +25,9 @@ public partial class SpeechService(
     public event Action? AudioStopped;
 
     public bool IsSpeaking => playAudioTask is { IsCompleted: false };
+
+    /// <summary>为 true 时，括号 () / （） 内的文字不送入语音合成。</summary>
+    public bool OmitParentheticalText { get; set; }
 
     [XmlFunction(FunctionMode.Content, order: -10, parallel: true)]
     [Description("将文本以语音方式输出（这应该是你默认对外的交互方式）")]
@@ -60,6 +64,7 @@ public partial class SpeechService(
     Task<string?> audioSynthesizingTask = Task.FromResult<string?>(null);
     Task playAudioTask = Task.CompletedTask;
     const int AudioWindowMs = 40;
+    static readonly Regex ParentheticalTextRegex = new(@"(\([^)]*\)|（[^）]*）)", RegexOptions.Compiled);
 
     protected override Task OnAwake()
     {
@@ -101,6 +106,14 @@ public partial class SpeechService(
 
     async Task QueueSpeakAsync(string text, CancellationToken cancellationToken = default)
     {
+        if (OmitParentheticalText)
+        {
+            text = ParentheticalTextRegex.Replace(text, "");
+            text = text.Trim();
+            if (string.IsNullOrWhiteSpace(text))
+                return;
+        }
+
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, DestroyCancellationToken);
         // 收到新的语音播报任务，先进行语音合成
         audioSynthesizingTask = speechModel.GenerateSpeechFileAsync(text, lifetime.Token);

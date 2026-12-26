@@ -170,10 +170,16 @@ public class ChatBot : IAsyncDisposable
                 }
             }
 
+            // ChatSent 可以在用户消息已入历史后取消本轮（例如聊天室里非主麦的语音回应）。
+            // 这时跳过模型生成，但仍走完 ChatFinished，避免占用标记和执行器挂住。
             Exception? error = null;
             TokenUsage tokenUsage = new();
             string aiMessage = "";
             StringBuilder aiThinking = new();
+            bool generationSkipped = cancellationToken.IsCancellationRequested;
+
+            if (generationSkipped == false)
+            {
             //装载AI消息
             await EditChatHistoryAsync(async thread => {
                 if (languageModel == null)
@@ -213,24 +219,38 @@ public class ChatBot : IAsyncDisposable
                     );
                 ChaseChatHistory(thread);
             }, "接收回复");
+            }
 
             using (ResourceOccupiedReason.Rent("分析对话"))
             {
-                //对话通讯结束
-                try
+                if (generationSkipped == false)
                 {
-                    ChatOver?.Invoke();
-                }
-                catch (Exception e)
-                {
-                    AlifeLog.LogError(e);
-                }
-
-                if (error != null)
-                {
+                    //对话通讯结束
                     try
                     {
-                        ChatExceptionThrow?.Invoke(error);
+                        ChatOver?.Invoke();
+                    }
+                    catch (Exception e)
+                    {
+                        AlifeLog.LogError(e);
+                    }
+
+                    if (error != null)
+                    {
+                        try
+                        {
+                            ChatExceptionThrow?.Invoke(error);
+                        }
+                        catch (Exception ex)
+                        {
+                            AlifeLog.LogError(ex);
+                        }
+                    }
+
+                    try
+                    {
+                        AlifeLog.LogInformation("[ChatBot] " + tokenUsage);
+                        TokenUsed?.Invoke(tokenUsage);
                     }
                     catch (Exception ex)
                     {
@@ -238,17 +258,7 @@ public class ChatBot : IAsyncDisposable
                     }
                 }
 
-                try
-                {
-                    AlifeLog.LogInformation("[ChatBot] " + tokenUsage);
-                    TokenUsed?.Invoke(tokenUsage);
-                }
-                catch (Exception ex)
-                {
-                    AlifeLog.LogError(ex);
-                }
-
-                //对话完全结束
+                //对话完全结束（含 ChatSent 后立即取消的短路径）
                 {
                     ChatContext chatContext = new() {
                         UserMessage = message.Content ?? "",
@@ -356,7 +366,13 @@ public class ChatBot : IAsyncDisposable
     {
         await cancelTimerSource.CancelAsync();
         await chatBreakSource.CancelAsync();
+
+        DateTime deadline = DateTime.UtcNow.AddSeconds(30);
+        while (IsChatOccupied && DateTime.UtcNow < deadline)
+            await Task.Delay(50);
+
         chatSemaphore.Dispose();
+        chatHistorySemaphore.Dispose();
         chatBreakSource.Dispose();
         cancelTimerSource.Dispose();
     }

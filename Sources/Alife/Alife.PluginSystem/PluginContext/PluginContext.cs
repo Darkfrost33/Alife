@@ -337,8 +337,7 @@ public class PluginContext(
                 string relativeDir = Path.GetDirectoryName(file)![path.Length..]
                     .TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
-                if (relativeDir.Contains("Debug", StringComparison.OrdinalIgnoreCase) &&
-                    relativeDir.Contains("generated", StringComparison.OrdinalIgnoreCase))
+                if (IsDebugGeneratedSource(path, relativeDir))
                     return true;
 
                 if (relativeDir.Contains("bin", StringComparison.OrdinalIgnoreCase) ||
@@ -351,5 +350,37 @@ public class PluginContext(
 #else
         return Directory.GetFiles(path, searchPattern, SearchOption.AllDirectories);
 #endif
+    }
+
+    /// <summary>
+    /// 只收当前 Debug 目标框架下的 Razor 生成文件。
+    /// obj\Debug\generated 和 obj\Debug\net10.0\generated 会同时存在，两份一起编译会导致类型重复。
+    /// 有 net* 目录时只用那一份；没有时才回退到 obj\Debug\generated。
+    /// </summary>
+    static bool IsDebugGeneratedSource(string pluginRoot, string relativeDir)
+    {
+        string[] parts = relativeDir.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        for (int i = 0; i < parts.Length - 2; i++)
+        {
+            if (parts[i].Equals("obj", StringComparison.OrdinalIgnoreCase) == false)
+                continue;
+            if (parts[i + 1].Equals("Debug", StringComparison.OrdinalIgnoreCase) == false)
+                continue;
+
+            string next = parts[i + 2];
+            if (next.StartsWith("net", StringComparison.OrdinalIgnoreCase))
+                return parts.Skip(i + 3).Any(part => part.Equals("generated", StringComparison.OrdinalIgnoreCase));
+
+            if (next.Equals("generated", StringComparison.OrdinalIgnoreCase) == false)
+                return false;
+
+            string debugDir = Path.Combine(pluginRoot, Path.Combine(parts.Take(i + 2).ToArray()));
+            bool hasTargetFrameworkGenerated = Directory.Exists(debugDir) &&
+                Directory.EnumerateDirectories(debugDir, "net*")
+                    .Any(dir => Directory.Exists(Path.Combine(dir, "generated")));
+            return hasTargetFrameworkGenerated == false;
+        }
+
+        return false;
     }
 }

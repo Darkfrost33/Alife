@@ -68,6 +68,22 @@ public partial class MessageFilterService(
         };
         AddMessageReplyRule(messageReplyRule, cancellationToken);
     }
+    public List<MessageReplyRule> RemoveMessageReplyRules(Predicate<MessageReplyRule> predicate)
+    {
+        List<MessageReplyRule> removed = new();
+        for (int i = messageReplyRules.Count - 1; i >= 0; i--)
+        {
+            if (predicate(messageReplyRules[i]) == false)
+                continue;
+
+            removed.Add(messageReplyRules[i]);
+            messageReplyRules.RemoveAt(i);
+        }
+
+        removed.Reverse();
+        return removed;
+    }
+
     public void AddMessageReplyGuidance(Func<string> guidance, CancellationToken cancellationToken = default)
     {
         messageReplyGuidance.Add(guidance);

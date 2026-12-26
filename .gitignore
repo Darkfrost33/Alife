@@ -8,6 +8,7 @@
 
 !/.gitignore
 !/Alife.slnx
+!/BuildAndSyncDev.bat
 !/Directory.Build.props
 !/LICENSE.md
 !/README.md
